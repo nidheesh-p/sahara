@@ -1,0 +1,25 @@
+owns: src/sahara/storage/state_db.py, src/sahara/library.py, CHANGELOG.md, tests/test_index_missing_once.py (new)
+needs: index-changed-fast-path
+class: code-in-repo
+kind: fix
+gate: /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/ruff check src tests scripts
+gate: PYTHONPATH=src /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/python -m mypy src
+gate: PYTHONPATH=src /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/python -m pytest tests/test_index_missing_once.py tests/test_three_step_model.py tests/test_freshness.py -q
+gate: PYTHONPATH=src /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/python -m pytest -q
+
+# TASK: index-missing-once — report and clean up a deleted file once, not on every index run
+
+On the Owner's library, every `sahara index` / `sahara index --changed` run prints "548 files no longer on disk — removed from the index", even though those 548 were already removed by an earlier run. Cause: `StateDB.mark_unseen_index_entries_missing` (src/sahara/storage/state_db.py) selects every row with `status != 'offloaded'` that was not seen in the scan, including rows already `status = 'missing'`, and returns them all; `IndexingService._index_root` (src/sahara/library.py) then re-runs `set_storage_residency` and `delete_search_index_for_file` for each and counts them in `result.missing` again.
+
+Fix:
+1. `mark_unseen_index_entries_missing` returns, and updates, only rows that were not already `missing` (and still not `offloaded`). Rows already missing are left untouched (do not rewrite their last_seen_at). Update its docstring.
+2. So `result.missing` and the CLI line count only files newly found missing in this run. A file that reappears on disk is indexed as today (its row leaves `missing` through the normal upsert), and if it is deleted again later it is reported again.
+3. Check every other caller of `mark_unseen_index_entries_missing` (grep src) and confirm none relied on already-missing rows being returned; say what you found.
+4. tests/test_index_missing_once.py (new), using a real StateDB in tmp_path and IndexingService with the search engine's `index_file_with_result` patched as existing tests in tests/test_three_step_model.py do: index a root with two files, delete one, index → missing == 1; index again (plain and with changed_only=True) → missing == 0 and `delete_search_index_for_file` not called for it; recreate the file → indexed again; delete it again → missing == 1. Do not weaken or delete any existing test.
+5. CHANGELOG.md [Unreleased] "### Fixed" (append to the existing section): deleted files are reported and removed from the index once instead of on every run.
+
+At most one write per response.
+
+## Checks
+
+Run every gate above in order and report each command with its real exit status (cmd; echo "exit=$?"), never behind a pipe.
