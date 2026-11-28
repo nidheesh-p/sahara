@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-11-27T09:15:33.592754Z",
+  "updated_at": "2026-11-28T06:51:09.683033Z",
   "tasks": [
     {
       "id": "ask-egress-preview",
@@ -111,6 +111,29 @@
       ],
       "attempts": 1,
       "updated_at": "2026-11-18T04:25:52.37086Z"
+    },
+    {
+      "id": "index-changed-fast-path",
+      "status": "landed",
+      "session": "80ea2596-13be-4fc9-814c-e5411d7df9cd",
+      "model": "claude-opus-5-5",
+      "attempt": "r1",
+      "rc": 0,
+      "verdict": "pass",
+      "reason": "stop",
+      "brief": ".selfware/briefs/index-changed-fast-path.txt",
+      "owns": [
+        "src/sahara/library.py",
+        "src/sahara/search/search_engine.py",
+        "src/sahara/cli.py",
+        "docs/COMMAND_REFERENCE.md",
+        "CHANGELOG.md",
+        "tests/test_three_step_model.py",
+        "tests/test_cli.py",
+        "tests/test_search_engine_text_sanitize.py"
+      ],
+      "attempts": 1,
+      "updated_at": "2026-11-28T06:51:09.683033Z"
     },
     {
       "id": "index-freshness",
@@ -286,6 +309,6 @@
     }
   ],
   "counts": {
-    "landed": 12
+    "landed": 13
   }
 }
