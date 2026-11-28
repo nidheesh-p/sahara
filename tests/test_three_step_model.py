@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import os
 import sqlite3
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -445,6 +446,94 @@ def test_changed_only_retries_files_that_previously_failed(tmp_path: Path) -> No
 
     assert parse.call_count == 1  # only the failed file; b.txt is skipped
     assert result.indexed == 1 and result.unchanged == 1
+
+
+def _settled_setup(tmp_path: Path, db: StateDB) -> tuple[Path, IndexingService]:
+    content, config = _changed_only_setup(tmp_path)
+    (content / "blank.txt").write_text("   \n", encoding="utf-8")
+    (content / "archive.zip").write_bytes(b"PK\x03\x04")
+    service = IndexingService(config, db)
+    service.index()
+    statuses = {r["relative_path"]: r["status"] for r in db.list_index_entries()}
+    assert statuses["blank.txt"] == "no_text"
+    assert statuses["archive.zip"] == "unsupported"
+    return content, service
+
+
+def _parsed_names(parse: MagicMock) -> list[str]:
+    return [call.args[0].name for call in parse.call_args_list]
+
+
+def test_changed_only_skips_unchanged_no_text_and_unsupported_files(
+    tmp_path: Path,
+) -> None:
+    with StateDB(tmp_path / "state.db") as db:
+        _, service = _settled_setup(tmp_path, db)
+
+        with (
+            patch.object(service._search, "index_file_with_result") as parse,
+            patch.object(service._search.extractor, "extract") as extract,
+            patch.object(db, "upsert_index_entry") as upsert,
+        ):
+            result = service.index(changed_only=True)
+
+    parse.assert_not_called()
+    extract.assert_not_called()
+    upsert.assert_not_called()
+    assert (result.indexed, result.skipped, result.unchanged) == (0, 4, 4)
+
+
+def test_changed_only_reprocesses_no_text_file_whose_stat_changed(
+    tmp_path: Path,
+) -> None:
+    with StateDB(tmp_path / "state.db") as db:
+        content, service = _settled_setup(tmp_path, db)
+        blank = content / "blank.txt"
+        stat = blank.stat()
+        os.utime(blank, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+
+        with patch.object(
+            service._search,
+            "index_file_with_result",
+            return_value=IndexFileResult(indexed=False, reason="no_text"),
+        ) as parse:
+            result = service.index(changed_only=True)
+
+    assert _parsed_names(parse) == ["blank.txt"]
+    assert result.unchanged == 3
+
+
+def test_changed_only_retries_failed_row_with_matching_stat(tmp_path: Path) -> None:
+    with StateDB(tmp_path / "state.db") as db:
+        content, service = _settled_setup(tmp_path, db)
+        stat = (content / "blank.txt").stat()
+        db.upsert_index_entry(
+            "", "blank.txt", content_hash=None, size_bytes=stat.st_size,
+            modified_ns=stat.st_mtime_ns, status="failed", reason="boom",
+        )
+
+        with patch.object(
+            service._search,
+            "index_file_with_result",
+            return_value=IndexFileResult(indexed=False, reason="no_text"),
+        ) as parse:
+            service.index(changed_only=True)
+
+    assert _parsed_names(parse) == ["blank.txt"]
+
+
+def test_plain_index_still_reprocesses_unchanged_no_text_file(tmp_path: Path) -> None:
+    with StateDB(tmp_path / "state.db") as db:
+        _, service = _settled_setup(tmp_path, db)
+
+        with patch.object(
+            service._search,
+            "index_file_with_result",
+            return_value=IndexFileResult(indexed=False, reason="no_text"),
+        ) as parse:
+            service.index()
+
+    assert "blank.txt" in _parsed_names(parse)
 
 
 def test_index_command_rejects_changed_with_force(tmp_path: Path) -> None:

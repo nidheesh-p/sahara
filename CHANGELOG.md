@@ -18,6 +18,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Sahara 
   fictional scanned fixtures and `requires_ocr` queries, skipped when no OCR backend
   is available (#137).
 
+### Fixed
+
+- `sahara index --changed` no longer re-reads unchanged files that had no text or are
+  unsupported (or were invalid memory files); only new, modified and failed files are
+  processed, so a run with nothing changed is near-instant.
+- PDFs whose extracted text contains invalid (lone surrogate) characters now index
+  instead of failing in the embedding tokenizer on every run.
+
 ## [0.4.1] — 2026-11-27
 
 ### Fixed
