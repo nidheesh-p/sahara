@@ -25,6 +25,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Sahara 
   processed, so a run with nothing changed is near-instant.
 - PDFs whose extracted text contains invalid (lone surrogate) characters now index
   instead of failing in the embedding tokenizer on every run.
+- Deleted files are reported and removed from the index once instead of on every
+  `sahara index` run; a file that comes back is indexed again, and is reported again
+  if it is later deleted.
 
 ## [0.4.1] — 2026-11-27
 

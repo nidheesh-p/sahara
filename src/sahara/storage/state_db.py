@@ -1243,10 +1243,15 @@ class StateDB:
     def mark_unseen_index_entries_missing(
         self, storage_prefix: str, seen_paths: set[str]
     ) -> list[str]:
-        """Mark inventory rows absent from the latest scan as missing."""
+        """Mark inventory rows absent from the latest scan as missing.
+
+        Only rows newly found missing are updated and returned: rows already
+        ``missing`` (from an earlier scan) and ``offloaded`` rows are left
+        untouched, so each deleted file is reported and cleaned up once.
+        """
         rows = self.conn.execute(
             "SELECT relative_path FROM index_entries "
-            "WHERE storage_prefix = ? AND status != 'offloaded'",
+            "WHERE storage_prefix = ? AND status NOT IN ('offloaded', 'missing')",
             (storage_prefix,),
         ).fetchall()
         missing = [row["relative_path"] for row in rows if row["relative_path"] not in seen_paths]
