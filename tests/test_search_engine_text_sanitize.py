@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from sahara.search.search_engine import SearchEngine
+from sahara.search.search_engine import EMBEDDING_DIM, SearchEngine
 from sahara.storage.state_db import StateDB
 
 
@@ -24,7 +24,8 @@ class _FakeModel:
                 raise TypeError("TextEncodeInput must be str")
             text.encode("utf-8")  # raises on a lone surrogate
         self.calls.append(list(texts))
-        return [np.zeros(4, dtype="float32") for _ in texts]
+        # Real dimension: where sqlite-vec loads (e.g. Linux CI), vec0 rejects others.
+        return [np.zeros(EMBEDDING_DIM, dtype="float32") for _ in texts]
 
 
 def _index(tmp_path: Path, text: str) -> tuple[_FakeModel, str | None, bool]:
