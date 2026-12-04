@@ -1,0 +1,28 @@
+owns: src/sahara/library.py, src/sahara/search/search_engine.py, src/sahara/cli.py, docs/COMMAND_REFERENCE.md, CHANGELOG.md, tests/test_three_step_model.py, tests/test_cli.py, tests/test_search_engine_text_sanitize.py (new)
+class: code-in-repo
+kind: fix
+gate: /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/ruff check src tests scripts
+gate: PYTHONPATH=src /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/python -m mypy src
+gate: PYTHONPATH=src /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/python -m pytest tests/test_three_step_model.py tests/test_cli.py tests/test_search_engine_text_sanitize.py tests/test_freshness.py tests/test_index_watcher.py -q
+gate: PYTHONPATH=src /Users/nidheesh/PlayGround/AgentPlayground/Sahara/.venv/bin/python -m pytest -q
+
+# TASK: index-changed-fast-path — make `sahara index --changed` near-instant when nothing changed, and fix the lone-surrogate embedding failure
+
+Measured on the Owner's real library (5 content roots, 4,073 inventory rows: 2,368 indexed, 661 no_text, 1,036 unsupported, 8 failed), with no file changed on disk: `sahara index --changed` took 563 s wall. Profile:
+- ~500 s re-parsing PDFs: `_is_indexed_and_unchanged` in src/sahara/library.py only skips rows whose status is "indexed", so every unchanged `no_text` (and `failed`, `invalid_memory`) file is read and fully parsed again on every run. `unsupported` rows also go through `_index_file`, doing per-file DB writes for nothing.
+- ~497 s embedding the same 8 `failed` files every run, which then fail again. All 8 fail with `TypeError: TextEncodeInput must be Union[TextInputSequence, Tuple[InputSequence, InputSequence]]` from the fastembed tokenizer. Root cause, reproduced: the extracted PDF text contains lone UTF-16 surrogates (e.g. "\ud835"); `list(model.embed(["bad \ud835 text"]))` raises exactly that TypeError.
+
+Fix both:
+1. Fast path. With `changed_only`, skip without reading, parsing, or writing to the DB any file whose inventory row's size and mtime match the file's stat (use the existing `stat_matches_entry`; do not change it — freshness.py shares it) and whose status is a settled outcome: "indexed", "no_text", "unsupported", "invalid_memory". Count these under `result.unchanged` / `result.skipped` as today (the CLI's "N files already up to date" line). Rows with status "failed" (or any other status, or no row) are still processed, so a transient failure is retried — fix 2 is what stops the 8 permanent failures from costing minutes. Plain `sahara index` (no flag) and `--force` behave exactly as today. The missing-file pass is unchanged.
+2. Sanitise extracted text once, at a single point in SearchEngine.index_file_with_result right after `self._extractor.extract(file_path)` returns (before the no_text check, memory classification, hashing, chunking and embedding): replace lone surrogates so the text is valid UTF-8 (e.g. `text.encode("utf-8", errors="replace").decode("utf-8")`, or surrogatepass-then-replace — pick one and say why). Valid text must be byte-for-byte unchanged, so existing content hashes stay equal and already-indexed files are not re-embedded. Do not touch search, ranking, thresholds, chunk size or the embedding model.
+3. Tests:
+   - tests/test_three_step_model.py (follow `_changed_only_setup`): with `changed_only=True`, unchanged files whose rows are no_text and unsupported are not passed to `index_file_with_result` / the extractor (assert with a mock or spy) and are counted as unchanged; a no_text file whose mtime or size changed IS processed; a "failed" row with matching stat IS processed; without `changed_only` the no_text file is still processed (current behaviour).
+   - tests/test_search_engine_text_sanitize.py (new): a fake extractor returning text with a lone surrogate gets indexed (embedding called with valid str, no exception), with a fake embedding model so no download is needed; and clean text yields the same content hash as before the change (compute it the same way the code does).
+   - Do not weaken or delete any existing test.
+4. Docs: docs/COMMAND_REFERENCE.md `index --changed` entry: which statuses are skipped when size and mtime match, that failed files are retried, and that plain `sahara index` re-checks everything. CHANGELOG.md [Unreleased] "### Fixed": `index --changed` no longer re-reads unchanged files that had no text or are unsupported; PDFs whose text contains invalid surrogate characters now index instead of failing.
+
+Never log file contents. At most one write per response.
+
+## Checks
+
+Run every gate above in order and report each command with its real exit status (cmd; echo "exit=$?"), never behind a pipe.

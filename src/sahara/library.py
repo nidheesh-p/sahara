@@ -84,8 +84,13 @@ def stat_matches_entry(row: Any, stat: os.stat_result) -> bool:
     return row["size_bytes"] == stat.st_size and row["modified_ns"] == stat.st_mtime_ns
 
 
-def _is_indexed_and_unchanged(row: Any, file_path: Path) -> bool:
-    if row is None or row["status"] != "indexed":
+# Inventory statuses that re-reading an unchanged file cannot change. "failed"
+# is deliberately absent so `index --changed` retries transient failures.
+SETTLED_STATUSES = frozenset({"indexed", "no_text", "unsupported", "invalid_memory"})
+
+
+def _is_settled_and_unchanged(row: Any, file_path: Path) -> bool:
+    if row is None or row["status"] not in SETTLED_STATUSES:
         return False
     try:
         return stat_matches_entry(row, file_path.stat())
@@ -444,9 +449,10 @@ class IndexingService:
         """Index every content root (or just *root_path*).
 
         With *changed_only*, a file whose size and mtime match an inventory row
-        already marked ``indexed`` is skipped without being read or parsed, the
-        same signal ``compute_freshness`` uses. Anything new, modified, failed or
-        missing is processed as usual. Cannot be combined with *force*.
+        with a settled status (``indexed``, ``no_text``, ``unsupported``,
+        ``invalid_memory``) is skipped without being read or parsed, the same
+        stat signal ``compute_freshness`` uses. Anything new, modified, failed
+        or missing is processed as usual. Cannot be combined with *force*.
         """
         if force and changed_only:
             raise ValueError("--force and --changed cannot be combined")
@@ -516,7 +522,7 @@ class IndexingService:
 
         for file_path, relative_path in self._walk(root.local_path, ignore):
             seen.add(relative_path)
-            if changed_only and _is_indexed_and_unchanged(
+            if changed_only and _is_settled_and_unchanged(
                 known.get(relative_path), file_path
             ):
                 result.skipped += 1

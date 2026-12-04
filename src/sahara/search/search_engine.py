@@ -489,6 +489,17 @@ def _split_chunks(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLA
     return chunks
 
 
+def _sanitize_text(text: str | None) -> str | None:
+    """Replace lone UTF-16 surrogates (which the tokenizer rejects) with "?".
+
+    Uses the same ``errors="replace"`` encoding the content hash already uses,
+    so valid text is returned unchanged and every existing hash stays equal.
+    """
+    if not text:
+        return text
+    return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
 def _floats_to_bytes(vec: Any) -> bytes:
     """Serialise a float32 numpy/list vector to raw bytes for sqlite-vec."""
     try:
@@ -555,7 +566,7 @@ class SearchEngine:
         ):
             return IndexFileResult(indexed=False, reason="unsupported")
 
-        text = self._extractor.extract(file_path)
+        text = _sanitize_text(self._extractor.extract(file_path))
         if not text or not text.strip():
             return IndexFileResult(indexed=False, reason="no_text")
 
