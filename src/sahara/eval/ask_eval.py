@@ -87,7 +87,7 @@ def index_corpus(
     """Index every .txt file under ``corpus_dir`` and return the search engine."""
     engine = SearchEngine(db)
     if embed is not None:
-        engine._embed = embed  # type: ignore[method-assign]
+        engine._embed = embed  # type: ignore[method-assign,assignment]
     for path in sorted(corpus_dir.rglob("*.txt")):
         relative = path.relative_to(corpus_dir).as_posix()
         if not engine.index_file(path, STORAGE_PREFIX, relative, force=True):

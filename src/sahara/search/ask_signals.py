@@ -326,7 +326,7 @@ def names_owner(owner: Sequence[Sequence[str]], text: str) -> bool | None:
         for anchor in positions[name[0]]:
             picks = [anchor]
             for word in name[1:]:
-                near = min(positions[word], key=lambda q, a=anchor: abs(q - a))
+                near = min(positions[word], key=lambda q: abs(q - anchor))
                 picks.append(near)
             if max(picks) - min(picks) <= span:
                 return True

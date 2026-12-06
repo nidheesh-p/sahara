@@ -632,6 +632,8 @@ class AskEngine:
             return None, None, None, (
                 f"OpenAI API key not set. Set the {self._openai_key_env} env var."
             )
+        if not self._openai_url:
+            return None, None, None, "OpenAI endpoint is not configured."
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
