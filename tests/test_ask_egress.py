@@ -150,7 +150,10 @@ def test_mcp_ask_payload_has_no_egress_or_unsanitised_text(tmp_path) -> None:
          patch("sahara.search.search_engine.SearchEngine.search", return_value=[chunk]), \
          patch.object(AskEngine, "_call_ollama", return_value=("Answer.", "mistral", None)):
         payload = ask_question("q", config=SaharaConfig(answer_provider="ollama"), db=db)
+    # candidates/ambiguous (GitHub #161) carry identifier-shaped values, paths and
+    # dates only; the exact key set still guards against egress data leaking in.
     assert set(payload) == {"answer", "sources", "degraded", "model_used",
-                            "provider_used", "error", "content_trust"}
+                            "provider_used", "error", "content_trust",
+                            "candidates", "ambiguous"}
     dumped = json.dumps(payload, ensure_ascii=False)
     assert not any(ch in dumped for ch in ("\x1b[31m", "\u200b", "\u202e"))

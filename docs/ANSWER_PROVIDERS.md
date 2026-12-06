@@ -161,6 +161,41 @@ configuration instead of putting the key in Sahara's TOML file.
 Never put an API key in Sahara configuration, committed files, screenshots, or
 bug reports.
 
+### OpenAI-compatible gateways
+
+To send answers through an OpenAI-compatible gateway instead of `api.openai.com`, save
+its base URL and the name of the environment variable that holds its key:
+
+```bash
+sahara config set openai_base_url https://gateway.example.com/v1
+sahara config set openai_api_key_env MY_GATEWAY_KEY
+export MY_GATEWAY_KEY="your-gateway-key"
+```
+
+Sahara posts to `<openai_base_url>/chat/completions`. The URL must be https unless it
+points at a loopback address, so the key never crosses a network in clear text. The
+egress preview, confirmation and log show the gateway host as the destination.
+
+## Questions about "my latest" or "current" values
+
+A personal library often holds several similar values: your passport numbers from
+different years, family members' numbers, visa numbers on forms. For questions such as
+`sahara ask "What is my latest passport number?"`, Sahara searches with the question
+and with keyword forms ("passport No", "passport Number"), reads the passages next to
+the field label, and gives the answer provider each source's date and whether it names
+you. The provider is told to answer only with your value from the newest document, to
+list the candidates when they conflict, and to cite the file.
+
+Set your name once so Sahara can tell your records apart:
+
+```bash
+sahara config set owner_name "Your Name"
+```
+
+Without a provider (`answer_provider = "none"`), `sahara ask` still lists the values it
+found next to the field, with file, date and whether your name appears nearby, and
+names the newest one that is yours, or says it cannot tell.
+
 ## Troubleshooting
 
 ### `ollama: command not found`

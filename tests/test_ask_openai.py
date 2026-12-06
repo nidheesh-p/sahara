@@ -132,7 +132,8 @@ class TestCallOpenAI:
         captured = {}
 
         def fake_urlopen(req, timeout=None):
-            captured["headers"] = dict(req.headers)
+            captured["headers"] = dict(req.header_items())
+            captured["redirected"] = dict(req.headers)
             return self._fake_response("answer")
 
         with patch("urllib.request.urlopen", side_effect=fake_urlopen):
@@ -140,6 +141,8 @@ class TestCallOpenAI:
 
         assert captured["headers"].get("Authorization") == "Bearer sk-mykey"
         assert "application/json" in captured["headers"].get("Content-type", "")
+        # The key is unredirected: urllib never copies it to a redirect target.
+        assert "Authorization" not in captured["redirected"]
 
     def test_openai_request_payload_structure(self):
         engine = _make_engine(provider="openai", openai_api_key="sk-test")
@@ -157,7 +160,7 @@ class TestCallOpenAI:
         assert payload["model"] == DEFAULT_OPENAI_MODEL
         assert any(m["role"] == "system" for m in payload["messages"])
         assert any(m["role"] == "user" for m in payload["messages"])
-        assert payload["temperature"] == 0.7
+        assert payload["temperature"] == 0  # deterministic value extraction (#161)
         assert payload["max_tokens"] == 800
 
 

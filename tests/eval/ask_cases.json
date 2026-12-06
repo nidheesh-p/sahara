@@ -1,0 +1,44 @@
+[
+  {
+    "id": "latest-passport-owner",
+    "question": "What is my latest passport number?",
+    "owner_name": "Mira Kestrel",
+    "expect_value": "K7730215",
+    "expect_path": "mira/passport_renewal_pack.txt"
+  },
+  {
+    "id": "current-passport-owner-short-form",
+    "question": "whats my current passport no",
+    "owner_name": "Mira Kestrel",
+    "expect_value": "K7730215",
+    "expect_path": "mira/passport_renewal_pack.txt"
+  },
+  {
+    "id": "latest-passport-owner-name-variant",
+    "question": "What is my latest passport number?",
+    "owner_name": "KESTREL MIRA",
+    "expect_value": "K7730215",
+    "expect_path": "mira/passport_renewal_pack.txt"
+  },
+  {
+    "id": "visa-number-owner",
+    "question": "What is my visa number?",
+    "owner_name": "Mira Kestrel",
+    "expect_value": "V88231904",
+    "expect_path": "mira/visa_application.txt"
+  },
+  {
+    "id": "latest-passport-no-owner-configured",
+    "question": "What is my latest passport number?",
+    "owner_name": "",
+    "expect_ambiguous": true,
+    "expect_candidates": ["K7730215", "T5521907", "K1048832"]
+  },
+  {
+    "id": "someone-else-passport",
+    "question": "What is the latest passport number in the household records?",
+    "owner_name": "Mira Kestrel",
+    "expect_ambiguous": true,
+    "expect_candidates": ["K7730215", "T5521907"]
+  }
+]

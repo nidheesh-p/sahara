@@ -236,6 +236,14 @@ The default file is `~/.sahara/config.toml`. Use the global
 API keys and bearer tokens should remain in environment variables or a secret manager,
 not in Sahara's TOML file.
 
+### Ask: your records and answer endpoint
+
+| Key | Default | Purpose |
+|---|---|---|
+| `owner_name` | empty | Your name as written in your documents; comma-separated variants allowed (`"Mira Kestrel, M Kestrel"`). `sahara ask` uses it to tell your records from family members' when several hold similar values, and asks you to set it when it cannot tell. It is never sent to a provider |
+| `openai_base_url` | empty (`https://api.openai.com/v1`) | An OpenAI-compatible endpoint, such as a gateway, for `answer_provider = "openai"`. Must be https unless it is a loopback address |
+| `openai_api_key_env` | empty (`OPENAI_API_KEY`) | Name of the environment variable that holds the key for that endpoint. The key itself never goes in the TOML file |
+
 ### OCR (images and scanned PDFs)
 
 | Key | Default | Purpose |

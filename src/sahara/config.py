@@ -125,6 +125,14 @@ class SaharaConfig:
     # Answer generation (API keys remain in environment variables)
     answer_provider: str = "none"  # none | ollama | openai
     answer_model: str = ""  # empty = provider default
+    # OpenAI-compatible endpoint: empty = https://api.openai.com/v1. The key is
+    # read from the environment variable named here (empty = OPENAI_API_KEY).
+    openai_base_url: str = ""
+    openai_api_key_env: str = ""
+    # Your name as it appears in your documents (comma-separated for variants,
+    # e.g. "Mira Kestrel, M Kestrel"). Lets ask tell your records from other
+    # people's. It stays on this machine; it is never sent to a provider.
+    owner_name: str = ""
 
     # Captured knowledge
     # Empty uses the platform-independent default: ~/Sahara Memory

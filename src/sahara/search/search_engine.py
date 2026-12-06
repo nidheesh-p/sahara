@@ -756,6 +756,7 @@ class SearchEngine:
                 "relative_path": file_key[1],
                 "score": vec_hit["score"] if vec_hit else 0.0,
                 "snippet": base.get("snippet", ""),
+                "chunk_id": base.get("chunk_id") or (kw_hit or {}).get("chunk_id"),
                 "rrf_score": rrf_score,
                 "match": match,
             })

@@ -88,7 +88,7 @@ The passphrase is never written to disk in plaintext, never stored in `~/.sahara
 |---|---|---|---|---|
 | `answer_provider = "none"` (the default), CLI `sahara search` / `sahara ask`, no MCP client | Source files, extracted chunks, embeddings, paths, the index in `~/.sahara/state.db`, questions and results | Nothing after the one-time embedding model download | Hugging Face, once, to download the embedding model | No |
 | `answer_provider = "ollama"` | Everything in the first row | The question plus retrieved snippets and their relative paths | The Ollama URL (`--ollama-url` or `OLLAMA_URL`, default `http://localhost:11434`). A non-loopback URL sends this data off the machine | No |
-| `answer_provider = "openai"` | Everything in the first row except the question and the snippets sent | The question plus retrieved snippets and their relative paths | `https://api.openai.com/v1/chat/completions` | No |
+| `answer_provider = "openai"` | Everything in the first row except the question and the snippets sent | The question plus retrieved snippets, their relative paths and per-source metadata (document date, whether the owner is named, values found next to the field asked about) | `https://api.openai.com/v1/chat/completions`, or the OpenAI-compatible endpoint set in `openai_base_url` | No |
 | MCP over stdio or HTTP, with a client such as Claude Desktop | Source files, embeddings and the index | Snippets returned by tools such as `sahara_search` and `sahara_ask`. With `openai` or `ollama` saved as `answer_provider`, `sahara_ask` also sends the question and capped snippets to that provider | The connected client, whose own model may process them in the cloud. `sahara_ask` always uses the saved `answer_provider`, and the client cannot change it | No |
 | Sync storage (local drive, S3, MinIO) | Embeddings and the index | Synced file content (ciphertext when encryption is on, plaintext otherwise) and a manifest with paths, checksums, sizes and timestamps | The configured drive, S3 bucket or MinIO endpoint | No |
 
@@ -105,10 +105,16 @@ extracted text, so every statement above about the index applies to it.
 
 **OpenAI.** Sahara sends one chat completions request per question. It carries the
 question, a fixed system instruction, the model name and a context built from the
-top retrieved snippets, each prefixed with its relative path. The context holds at most
-`max_context_chunks` snippets (default 5) and at most 6000 characters in total. Whole
-files and embeddings are never sent. The API key travels only in the
-`Authorization` header.
+top retrieved snippets, each prefixed with its relative path, the document's date
+(best guess), whether it names the owner (yes or no; the configured `owner_name`
+itself is never sent) and any values found next to the field asked about. The context
+holds at most `max_context_chunks` snippets (default 8) and at most 16000 characters in
+total; each snippet is the passage around the field asked about, at most 2400
+characters. Whole files and embeddings are never sent. The API key travels only in the
+`Authorization` header. `openai_base_url` points this at another OpenAI-compatible
+endpoint (a gateway); it must be https unless it is a loopback address, and the key is
+read from the environment variable named in `openai_api_key_env` (default
+`OPENAI_API_KEY`).
 
 **Ollama.** Sahara sends the same question and context to `<ollama_url>/api/generate`.
 With the default local URL nothing leaves the machine. If you point it at another host,
