@@ -1,0 +1,12 @@
+FORM PR-2 - PASSPORT RENEWAL APPLICATION (blank)
+
+Section A - Your current passport
+Passport number: ____________
+Phone: ____________
+Date of issue: ____________
+Place of issue: ____________
+
+Section B - Your new passport
+Tick if you want a 48-page passport.
+Tick if you want your old passport returned to you after cancellation.
+Sign here to confirm that the details on this passport renewal form are correct.

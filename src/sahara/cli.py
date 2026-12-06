@@ -3722,9 +3722,40 @@ def _record_egress(
     )
 
 
+def _print_candidates(
+    candidates: list[dict], ambiguous: bool, owner_set: bool, about_owner: bool
+) -> None:
+    """Print the values ask found next to the field asked about."""
+    click.echo()
+    _section("Values found next to the field you asked about")
+    for c in candidates[:8]:
+        prefix = c.get("storage_prefix") or ""
+        display = f"{prefix}/{c['relative_path']}" if prefix else c["relative_path"]
+        named = c.get("owner_named")
+        owner = "not configured" if named is None else ("yes" if named else "no")
+        click.echo(
+            f"  {c['value']}  [{display}]  date {c.get('document_date') or 'unknown'}"
+            f" ({c.get('date_source')})  owner named nearby: {owner}"
+        )
+    if ambiguous:
+        _warn("These values conflict or their owner is unclear; Sahara cannot tell which is current.")
+        if not owner_set:
+            _info("Tip: `sahara config set owner_name \"Your Name\"` lets ask tell your records apart.")
+    else:
+        best = candidates[0]
+        cite = f"{best['value']} [{best['relative_path']}]"
+        if owner_set and about_owner:
+            _info(f"Newest value for you: {cite}")
+        else:
+            _info(f"All current values found agree: {cite}")
+
+
 @main.command("ask")
 @click.argument("question", nargs=-1, required=True)
-@click.option("--top", "-n", default=5, show_default=True, help="Number of chunks to retrieve.")
+@click.option(
+    "--top", "-n", default=8, show_default=True,
+    help="Most sources to show and send (capped at max_context_chunks).",
+)
 @click.option("--folder", "-f", default=None, help="Limit search to this folder.")
 @click.option(
     "--model", "-m", default=None,
@@ -3809,13 +3840,20 @@ def ask_cmd(
         selected_model = config.answer_model
     if selected_model is None and selected_provider == "openai":
         selected_model = _os.environ.get("OPENAI_MODEL")
-    ask_engine = AskEngine(
-        search_engine,
-        ollama_url=ollama_url or _os.environ.get("OLLAMA_URL", "http://localhost:11434"),
-        model=selected_model,
-        provider=selected_provider,
-        openai_api_key=_os.environ.get("OPENAI_API_KEY"),
-    )
+    try:
+        ask_engine = AskEngine(
+            search_engine,
+            ollama_url=ollama_url or _os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+            model=selected_model,
+            provider=selected_provider,
+            openai_base_url=config.openai_base_url or None,
+            openai_api_key_env=config.openai_api_key_env or None,
+            owner_name=config.owner_name,
+            db=db,
+        )
+    except ValueError as exc:
+        db.close()
+        _abort(str(exc))
 
     try:
         # Resolve folder filter
@@ -3877,6 +3915,13 @@ def ask_cmd(
                 )
             _info("Showing top matching results:")
 
+        if result.candidates and (snippet or not result.answer):
+            from sahara.search.ask_signals import is_about_owner
+
+            _print_candidates(
+                result.candidates, result.ambiguous, bool(config.owner_name),
+                is_about_owner(question_str),
+            )
         _warn_if_not_confident(result.sources)
         if result.sources and (snippet or not result.answer):
             click.echo()

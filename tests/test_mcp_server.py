@@ -192,9 +192,15 @@ def test_ask_question_uses_configured_provider(tmp_path: Path) -> None:
             payload = ask_question("question", config=config, db=db)
 
         engine_cls.assert_called_once()
+        # Every engine setting comes from the saved config (GitHub #161 adds
+        # the endpoint and owner name); the MCP caller can choose none of them.
         assert engine_cls.call_args.kwargs == {
             "provider": "openai",
             "model": "gpt-configured",
+            "openai_base_url": None,
+            "openai_api_key_env": None,
+            "owner_name": "",
+            "db": db,
         }
         assert payload["provider_used"] == "openai"
     finally:
@@ -215,6 +221,10 @@ def test_ask_question_defaults_to_retrieval_only(tmp_path: Path) -> None:
         assert engine_cls.call_args.kwargs == {
             "provider": "none",
             "model": None,
+            "openai_base_url": None,
+            "openai_api_key_env": None,
+            "owner_name": "",
+            "db": db,
         }
         assert payload["answer"] is None
         assert payload["degraded"] is False

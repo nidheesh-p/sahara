@@ -2146,6 +2146,25 @@ class StateDB:
         ).fetchone()
         return dict(row) if row else None
 
+    def list_file_chunks(
+        self, storage_prefix: str, relative_path: str, limit: int | None = None
+    ) -> list[dict]:
+        """Return the indexed chunks of one file, in chunk_index order."""
+        rows = self.conn.execute(
+            "SELECT id, chunk_index, chunk_text FROM chunks "
+            "WHERE storage_prefix = ? AND relative_path = ? ORDER BY chunk_index LIMIT ?",
+            (storage_prefix, relative_path, -1 if limit is None else max(0, limit)),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def get_index_entry(self, storage_prefix: str, relative_path: str) -> dict | None:
+        """Return one index inventory row, or None."""
+        row = self.conn.execute(
+            "SELECT * FROM index_entries WHERE storage_prefix = ? AND relative_path = ?",
+            (storage_prefix, relative_path),
+        ).fetchone()
+        return dict(row) if row else None
+
     def upsert_vec_chunk(self, chunk_id: int, embedding: bytes) -> None:
         """Insert or replace a vec0 row. embedding must be float32 bytes."""
         self.conn.execute(
